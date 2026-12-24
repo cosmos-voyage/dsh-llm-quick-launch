@@ -18,11 +18,16 @@ window.__ModuleLoader__.load({
       }
     }
     function lsSet(key, value) {
-      try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignore */ }
+      try {
+        window.localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch (e) {
+        return false;
+      }
     }
 
     // ---------------------------------------------------------- logo sources
-    // Priority: manual icon -> CDN mark (session cache) -> logos/<id>.svg -> vendor favicon -> resolver -> inline.
+    // Priority: manual icon -> logos/<id>.svg -> CDN mark (session cache) -> vendor favicon -> resolver -> inline.
     const LOGO_SLUGS = {
       chatgpt: 'openai', claude: 'anthropic', gemini: 'googlegemini', grok: 'x',
       perplexity: 'perplexity', lechat: 'mistralai', deepseek: 'deepseek',
@@ -158,6 +163,11 @@ window.__ModuleLoader__.load({
       'editor.chooseFile': 'Choose file',
       'editor.nameRequired': 'Please enter a name.',
       'editor.urlInvalid': 'Please enter a valid http(s) URL.',
+      'editor.iconInvalid': 'Please enter a valid http(s) URL or data:image URL.',
+      'editor.iconTooLarge': 'Image file must be 128 KB or smaller.',
+      'error.storageFull': 'Could not save changes: browser storage is full.',
+      'confirm.delete': 'Delete this service?',
+      'confirm.reset': 'Reset all services, pins, and recents to defaults?',
       'editor.group.intl': 'International',
       'editor.group.cn': 'China',
       'empty.noResults': 'No services match your search.',
@@ -214,6 +224,11 @@ window.__ModuleLoader__.load({
       'editor.chooseFile': '选择文件',
       'editor.nameRequired': '请输入名称。',
       'editor.urlInvalid': '请输入有效的 http(s) 网址。',
+      'editor.iconInvalid': '请输入有效的 http(s) 图片链接或上传图片文件。',
+      'editor.iconTooLarge': '图片文件大小不能超过 128 KB。',
+      'error.storageFull': '保存失败：浏览器本地存储空间不足。',
+      'confirm.delete': '确定要删除这个站点吗？',
+      'confirm.reset': '确定要恢复默认站点并清空置顶与最近使用记录吗？',
       'editor.group.intl': '国际',
       'editor.group.cn': '国内',
       'empty.noResults': '没有匹配的站点。',
@@ -270,10 +285,11 @@ window.__ModuleLoader__.load({
 .llmq-arrow { flex:none; color:var(--dsw-alias-label-secondary); display:inline-flex; opacity:0; transform:translateX(-2px); transition:opacity .12s ease, transform .12s ease; }
 .llmq-cardwrap:hover .llmq-arrow { opacity:1; transform:translateX(0); }
 .llmq-card:focus-visible .llmq-arrow { opacity:1; }
-.llmq-star { position:absolute; top:7px; right:8px; display:none; align-items:center; justify-content:center; width:22px; height:22px; padding:0; border:none; border-radius:6px; background:transparent; color:var(--dsw-alias-label-secondary); cursor:pointer; }
-.llmq-cardwrap:hover .llmq-star, .llmq-star.on { display:inline-flex; }
+.llmq-star { position:absolute; top:7px; right:8px; display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; padding:0; border:none; border-radius:6px; background:transparent; color:var(--dsw-alias-label-secondary); cursor:pointer; opacity:0; pointer-events:none; transition:opacity .12s ease; }
+.llmq-cardwrap:hover .llmq-star, .llmq-cardwrap:focus-within .llmq-star, .llmq-star:focus-visible, .llmq-star.on { opacity:1; pointer-events:auto; }
 .llmq-star.on { color:var(--dsw-alias-brand-primary); }
 .llmq-star:hover { background:var(--dsw-alias-bg-overlay); }
+.llmq-star:focus-visible, .llmq-iconbtn:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
 .llmq-iconbtn { position:absolute; top:7px; display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; padding:0; border:1px solid var(--dsw-alias-border-l1); border-radius:6px; background:var(--dsw-alias-bg-overlay); color:var(--dsw-alias-label-primary); cursor:pointer; font-size:12px; line-height:1; }
 .llmq-iconbtn:hover { border-color:var(--dsw-alias-border-l2); }
 .llmq-empty { padding:44px 0; text-align:center; color:var(--dsw-alias-label-secondary); font-size:13px; }
@@ -411,6 +427,41 @@ window.__ModuleLoader__.load({
       });
     }
 
+    function isValidHttpUrl(value) {
+      try {
+        const parsed = new URL(value);
+        return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function isValidIconUrl(value) {
+      if (!value) return true;
+      if (isValidHttpUrl(value)) return true;
+      return /^data:image\/[a-z0-9.+-]+;base64,/i.test(value);
+    }
+
+    function displayName(site, t) {
+      if (!site || !site.id) return '';
+      const defEn = EN['model.' + site.id];
+      const defZh = ZH['model.' + site.id];
+      if (defEn && (site.name === defEn || site.name === defZh)) {
+        return t('model.' + site.id);
+      }
+      return site.name || '';
+    }
+
+    function displaySub(site, t) {
+      if (!site || !site.id) return '';
+      const defEn = EN['model.' + site.id + '.sub'];
+      const defZh = ZH['model.' + site.id + '.sub'];
+      if (defEn && (site.sub === defEn || site.sub === defZh)) {
+        return t('model.' + site.id + '.sub');
+      }
+      return site.sub || '';
+    }
+
     function SiteEditor(props) {
       const t = props.t;
       const initial = props.initial || {};
@@ -425,9 +476,17 @@ window.__ModuleLoader__.load({
       function pickIcon(event) {
         const file = event.target.files && event.target.files[0];
         if (file) {
+          if (file.size > 128 * 1024) {
+            setError(t('editor.iconTooLarge'));
+            event.target.value = '';
+            return;
+          }
           const reader = new FileReader();
           reader.onload = function () {
-            if (typeof reader.result === 'string') setIconUrl(reader.result);
+            if (typeof reader.result === 'string') {
+              setIconUrl(reader.result);
+              setError('');
+            }
           };
           reader.readAsDataURL(file);
         }
@@ -438,9 +497,11 @@ window.__ModuleLoader__.load({
         if (event) event.preventDefault();
         const trimmedName = name.trim();
         const trimmedUrl = url.trim();
+        const trimmedIcon = iconUrl.trim();
         if (!trimmedName) { setError(t('editor.nameRequired')); return; }
-        if (!/^https?:\/\//i.test(trimmedUrl)) { setError(t('editor.urlInvalid')); return; }
-        props.onSave({ name: trimmedName, url: trimmedUrl, sub: sub.trim(), group: group, color: color, iconUrl: iconUrl.trim() });
+        if (!isValidHttpUrl(trimmedUrl)) { setError(t('editor.urlInvalid')); return; }
+        if (!isValidIconUrl(trimmedIcon)) { setError(t('editor.iconInvalid')); return; }
+        props.onSave({ name: trimmedName, url: trimmedUrl, sub: sub.trim(), group: group, color: color, iconUrl: trimmedIcon });
       }
 
       return h('form', { className: 'llmq-form', onSubmit: submit },
@@ -492,74 +553,6 @@ window.__ModuleLoader__.load({
       const ctx = props.ctx;
       useLocaleTick(ctx);
 
-      const [networkLogos, setNetworkLogos] = React.useState(function () {
-        const map = {};
-        DEFAULT_SITES.forEach(function (def) {
-          const slug = LOGO_SLUGS[def.id];
-          const cached = slug ? cachedLogo(slug) : null;
-          if (cached) map[def.id] = cached;
-        });
-        return map;
-      });
-      const assetBaseUrl = React.useState(function () { return assetBase(); })[0];
-      const [refreshTick, setRefreshTick] = React.useState(0);
-      const [refreshLabel, setRefreshLabel] = React.useState('');
-
-      React.useEffect(function () {
-        let alive = true;
-        DEFAULT_SITES.forEach(function (def) {
-          const slug = LOGO_SLUGS[def.id];
-          if (!slug || networkLogos[def.id]) return;
-          fetchLogo(slug).then(function (url) {
-            if (!alive || !url) return;
-            setNetworkLogos(function (prev) {
-              if (prev[def.id]) return prev;
-              const next = Object.assign({}, prev);
-              next[def.id] = url;
-              return next;
-            });
-          });
-        });
-        return function () { alive = false; };
-      }, [refreshTick]);
-
-      const [localLogos, setLocalLogos] = React.useState([]);
-      React.useEffect(function () {
-        if (!assetBaseUrl || typeof fetch !== 'function') return undefined;
-        let alive = true;
-        fetch(assetBaseUrl + 'logos/index.json').then(function (res) {
-          return res.ok ? res.json() : null;
-        }).then(function (list) {
-          if (alive && Array.isArray(list)) {
-            setLocalLogos(list.filter(function (id) { return typeof id === 'string'; }));
-          }
-        }).catch(function () { /* no overrides */ });
-        return function () { alive = false; };
-      }, [assetBaseUrl, refreshTick]);
-
-      function logoSources(site) {
-        const list = [];
-        if (site.iconUrl) list.push(site.iconUrl);
-        if (networkLogos[site.id]) list.push(networkLogos[site.id]);
-        if (assetBaseUrl && localLogos.indexOf(site.id) >= 0) {
-          list.push(assetBaseUrl + 'logos/' + site.id + '.svg');
-        }
-        const def = DEFAULT_SITES.filter(function (d) { return d.id === site.id; })[0];
-        if (def && def.favicon) list.push(def.favicon);
-        const domain = domainOf(site.url);
-        if (domain) list.push('https://a.favicon.im/' + domain);
-        return list;
-      }
-
-      function refreshLogos() {
-        Object.keys(LOGO_MEMORY).forEach(function (key) { delete LOGO_MEMORY[key]; });
-        setNetworkLogos({});
-        setLocalLogos([]);
-        setRefreshTick(function (value) { return value + 1; });
-        setRefreshLabel(t('action.refreshed'));
-        window.setTimeout(function () { setRefreshLabel(''); }, 1400);
-      }
-
       const [sites, setSites] = React.useState(function () {
         const stored = lsGet(STORE_SITES);
         if (Array.isArray(stored) && stored.length) {
@@ -584,8 +577,106 @@ window.__ModuleLoader__.load({
       const [query, setQuery] = React.useState('');
       const [editing, setEditing] = React.useState(false);
       const [draft, setDraft] = React.useState(null);
+      const [storageError, setStorageError] = React.useState('');
 
-      function persistSites(next) { setSites(next); lsSet(STORE_SITES, next); }
+      const [networkLogos, setNetworkLogos] = React.useState(function () {
+        const map = {};
+        DEFAULT_SITES.forEach(function (def) {
+          const slug = LOGO_SLUGS[def.id];
+          const cached = slug ? cachedLogo(slug) : null;
+          if (cached) map[def.id] = cached;
+        });
+        return map;
+      });
+      const assetBaseUrl = React.useState(function () { return assetBase(); })[0];
+      const [refreshTick, setRefreshTick] = React.useState(0);
+      const [refreshLabel, setRefreshLabel] = React.useState('');
+      const refreshTimerRef = React.useRef(null);
+
+      React.useEffect(function () {
+        return function () {
+          if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
+        };
+      }, []);
+
+      const [localLogos, setLocalLogos] = React.useState([]);
+      const [localLogosLoaded, setLocalLogosLoaded] = React.useState(!assetBaseUrl);
+      React.useEffect(function () {
+        if (!assetBaseUrl || typeof fetch !== 'function') {
+          setLocalLogosLoaded(true);
+          return undefined;
+        }
+        let alive = true;
+        fetch(assetBaseUrl + 'logos/index.json').then(function (res) {
+          return res.ok ? res.json() : null;
+        }).then(function (list) {
+          if (alive && Array.isArray(list)) {
+            setLocalLogos(list.filter(function (id) { return typeof id === 'string'; }));
+          }
+        }).catch(function () { /* no overrides */ }).then(function () {
+          if (alive) setLocalLogosLoaded(true);
+        });
+        return function () { alive = false; };
+      }, [assetBaseUrl, refreshTick]);
+
+      React.useEffect(function () {
+        if (!localLogosLoaded) return undefined;
+        let alive = true;
+        sites.forEach(function (site) {
+          if (site.iconUrl) return;
+          if (localLogos.indexOf(site.id) >= 0) return;
+          const slug = LOGO_SLUGS[site.id];
+          if (!slug || networkLogos[site.id]) return;
+          fetchLogo(slug).then(function (url) {
+            if (!alive || !url) return;
+            setNetworkLogos(function (prev) {
+              if (prev[site.id]) return prev;
+              const next = Object.assign({}, prev);
+              next[site.id] = url;
+              return next;
+            });
+          });
+        });
+        return function () { alive = false; };
+      }, [refreshTick, localLogosLoaded, localLogos, sites]);
+
+      function logoSources(site) {
+        if (site.iconUrl) return [site.iconUrl];
+        if (assetBaseUrl && localLogos.indexOf(site.id) >= 0) {
+          return [assetBaseUrl + 'logos/' + site.id + '.svg'];
+        }
+        const list = [];
+        if (networkLogos[site.id]) list.push(networkLogos[site.id]);
+        const def = DEFAULT_SITES.filter(function (d) { return d.id === site.id; })[0];
+        if (def && def.favicon) list.push(def.favicon);
+        const domain = domainOf(site.url);
+        if (domain) list.push('https://a.favicon.im/' + domain);
+        return list;
+      }
+
+      function refreshLogos() {
+        Object.keys(LOGO_MEMORY).forEach(function (key) { delete LOGO_MEMORY[key]; });
+        setNetworkLogos({});
+        setLocalLogos([]);
+        setLocalLogosLoaded(!assetBaseUrl);
+        setRefreshTick(function (value) { return value + 1; });
+        setRefreshLabel(t('action.refreshed'));
+        if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
+        refreshTimerRef.current = window.setTimeout(function () {
+          setRefreshLabel('');
+          refreshTimerRef.current = null;
+        }, 1400);
+      }
+
+      function persistSites(next) {
+        if (!lsSet(STORE_SITES, next)) {
+          setStorageError(t('error.storageFull'));
+          return false;
+        }
+        setStorageError('');
+        setSites(next);
+        return true;
+      }
       function persistRecent(next) { setRecent(next); lsSet(STORE_RECENT, next); }
       function persistPinned(next) { setPinned(next); lsSet(STORE_PINNED, next); }
 
@@ -596,23 +687,26 @@ window.__ModuleLoader__.load({
         persistPinned(pinned.indexOf(id) >= 0 ? pinned.filter(function (x) { return x !== id; }) : [id].concat(pinned));
       }
       function saveDraft(data) {
+        let ok = false;
         if (draft && draft.id) {
-          persistSites(sites.map(function (site) {
+          ok = persistSites(sites.map(function (site) {
             return site.id === draft.id ? Object.assign({}, site, data) : site;
           }));
         } else {
           const id = 'custom-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
-          persistSites(sites.concat([Object.assign({ id: id, logo: 'link', color: '#4d6bfe' }, data)]));
+          ok = persistSites(sites.concat([Object.assign({ id: id, logo: 'link', color: '#4d6bfe' }, data)]));
         }
-        setDraft(null);
+        if (ok) setDraft(null);
       }
       function deleteSite(id) {
-        persistSites(sites.filter(function (site) { return site.id !== id; }));
+        if (typeof window.confirm === 'function' && !window.confirm(t('confirm.delete'))) return;
+        if (!persistSites(sites.filter(function (site) { return site.id !== id; }))) return;
         persistRecent(recent.filter(function (x) { return x !== id; }));
         persistPinned(pinned.filter(function (x) { return x !== id; }));
       }
       function resetSites() {
-        persistSites(seedSites(t));
+        if (typeof window.confirm === 'function' && !window.confirm(t('confirm.reset'))) return;
+        if (!persistSites(seedSites(t))) return;
         persistRecent([]);
         persistPinned([]);
         setDraft(null);
@@ -621,8 +715,8 @@ window.__ModuleLoader__.load({
       const q = query.trim().toLowerCase();
       function matches(site) {
         if (!q) return true;
-        return (site.name || '').toLowerCase().indexOf(q) >= 0
-          || (site.sub || '').toLowerCase().indexOf(q) >= 0
+        return displayName(site, t).toLowerCase().indexOf(q) >= 0
+          || displaySub(site, t).toLowerCase().indexOf(q) >= 0
           || (site.url || '').toLowerCase().indexOf(q) >= 0;
       }
       const filtered = sites.filter(matches);
@@ -638,18 +732,20 @@ window.__ModuleLoader__.load({
       }
 
       function card(site) {
+        const labelName = displayName(site, t);
+        const labelSub = displaySub(site, t);
         if (editing) {
           return h('div', { key: site.id, className: 'llmq-cardwrap' },
             h('div', { className: 'llmq-card llmq-card-static' },
               h('span', { className: 'llmq-logo', style: { background: site.color } }, h(Logo, { site: site, candidates: logoSources(site) })),
               h('span', { className: 'llmq-body' },
-                h('span', { className: 'llmq-name' }, site.name),
-                site.sub ? h('span', { className: 'llmq-sub2' }, site.sub) : null,
+                h('span', { className: 'llmq-name' }, labelName),
+                labelSub ? h('span', { className: 'llmq-sub2' }, labelSub) : null,
               ),
             ),
             h('button', {
               type: 'button', className: 'llmq-iconbtn', style: { right: 40 }, title: t('action.edit'),
-              onClick: function () { setDraft({ id: site.id, name: site.name, url: site.url, sub: site.sub || '', group: site.group, color: site.color, iconUrl: site.iconUrl || '' }); },
+              onClick: function () { setDraft({ id: site.id, name: labelName, url: site.url, sub: labelSub, group: site.group, color: site.color, iconUrl: site.iconUrl || '' }); },
             }, '✎'),
             h('button', {
               type: 'button', className: 'llmq-iconbtn', style: { right: 10 }, title: t('action.delete'),
@@ -668,8 +764,8 @@ window.__ModuleLoader__.load({
           },
             h('span', { className: 'llmq-logo', style: { background: site.color } }, h(Logo, { site: site, candidates: logoSources(site) })),
             h('span', { className: 'llmq-body' },
-              h('span', { className: 'llmq-name' }, site.name),
-              site.sub ? h('span', { className: 'llmq-sub2' }, site.sub) : null,
+              h('span', { className: 'llmq-name' }, labelName),
+              labelSub ? h('span', { className: 'llmq-sub2' }, labelSub) : null,
             ),
             h('span', { className: 'llmq-arrow' }, h(ArrowIcon)),
           ),
@@ -724,6 +820,8 @@ window.__ModuleLoader__.load({
             onChange: function (e) { setQuery(e.target.value); },
           }),
         ),
+
+        storageError ? h('div', { className: 'llmq-error', role: 'alert', style: { marginBottom: 14 } }, storageError) : null,
 
         editing && !draft ? h('div', { className: 'llmq-toolbar' },
           h('button', { type: 'button', className: 'llmq-btn primary', onClick: function () { setDraft({}); } }, '+ ' + t('action.add')),

@@ -17,14 +17,14 @@ Each card opens the service in a new tab through an ordinary `target="_blank"` l
 
 Icons resolve in this order:
 
-1. **Custom icon** — the `Icon` field in **Manage**. A URL, or a local file converted to a data URL.
-2. **Simple Icons CDN** — `cdn.simpleicons.org`, kept in memory for the current session only.
-3. **Local override** — `logos/<site-id>.svg` for ids listed in `logos/index.json`.
+1. **Custom icon** — the `Icon` field in **Manage**. A URL, or a local file converted to a data URL (≤128 KB).
+2. **Local override** — `logos/<site-id>.svg` for ids listed in `logos/index.json`.
+3. **Simple Icons CDN** — `cdn.simpleicons.org`, kept in memory for the current session only.
 4. **Vendor favicon** — the site's own `/favicon.ico`, when that path serves an image.
 5. **Resolver** — `a.favicon.im/<host>`, for sites whose `/favicon.ico` answers with HTML.
 6. **Built-in** — the inline SVG or character in `client.js`.
 
-**Network notice.** Steps 2 and 5 make requests from your browser to `cdn.simpleicons.org` and `a.favicon.im` (the latter receives the hostname of each service whose favicon is requested). Nothing else is sent. Give every site a custom icon, or use a local override, to keep the panel free of third-party requests; the panel never fails to render when those requests are blocked.
+**Network notice.** Steps 3 and 5 make requests from your browser to `cdn.simpleicons.org` and `a.favicon.im` (the latter receives the hostname of each service whose favicon is requested). Nothing else is sent. Give every site a custom icon, or use a local override, to keep the panel free of third-party requests; the panel never fails to render when those requests are blocked.
 
 Adding your own mark: drop a white-on-transparent `<id>.svg` into `logos/`, add `"<id>"` to `logos/index.json`, and reload. See [`logos/README.md`](logos/README.md).
 
@@ -38,7 +38,7 @@ The **Refresh** button in the panel header clears the in-session logo memory and
 
 ```sh
 # linked checkout
-dsh plugin --profile <name> add /path/to/llm-quick-launch
+dsh plugin --profile <name> add /path/to/dsh-llm-quick-launch
 
 # from git
 dsh plugin --profile <name> add github:cosmos-voyage/dsh-llm-quick-launch

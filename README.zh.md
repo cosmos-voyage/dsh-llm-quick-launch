@@ -19,14 +19,14 @@
 
 图标按以下顺序解析：
 
-1. **自定义图标** —— 「管理」中的「图标」字段，可填 URL 或把本地文件转成 data URL；
-2. **Simple Icons CDN** —— `cdn.simpleicons.org`，仅在当前会话的内存中保留；
-3. **本地覆盖** —— `logos/index.json` 中登记的 `logos/<站点 id>.svg`；
+1. **自定义图标** —— 「管理」中的「图标」字段，可填 URL 或把本地文件转成 data URL（≤128 KB）；
+2. **本地覆盖** —— `logos/index.json` 中登记的 `logos/<站点 id>.svg`；
+3. **Simple Icons CDN** —— `cdn.simpleicons.org`，仅在当前会话的内存中保留；
 4. **厂商 favicon** —— 站点自己的 `/favicon.ico`（该路径确实返回图片时）；
 5. **解析服务** —— `a.favicon.im/<域名>`，用于 `/favicon.ico` 返回 HTML 的站点；
 6. **内置** —— `client.js` 里的内联 SVG 或汉字。
 
-**网络说明。** 第 2 和第 5 步会让你的浏览器向 `cdn.simpleicons.org` 和 `a.favicon.im` 发起请求（后者会收到被请求图标的站点域名），除此之外不发送任何内容。为每个站点设置自定义图标或本地覆盖，即可完全避免第三方请求；这些请求被拦截时面板仍能正常显示，只会回退到内置图标。
+**网络说明。** 第 3 和第 5 步会让你的浏览器向 `cdn.simpleicons.org` 和 `a.favicon.im` 发起请求（后者会收到被请求图标的站点域名），除此之外不发送任何内容。为每个站点设置自定义图标或本地覆盖，即可完全避免第三方请求；这些请求被拦截时面板仍能正常显示，只会回退到内置图标。
 
 自定义图标：在 `logos/` 放一个白色前景、透明背景的 `<id>.svg`，把 `"<id>"` 加进 `logos/index.json`，刷新页面即可，详见 [`logos/README.md`](logos/README.md)。
 
@@ -40,7 +40,7 @@
 
 ```sh
 # 链接本地目录
-dsh plugin --profile <name> add /path/to/llm-quick-launch
+dsh plugin --profile <name> add /path/to/dsh-llm-quick-launch
 
 # 从 git 安装
 dsh plugin --profile <name> add github:cosmos-voyage/dsh-llm-quick-launch

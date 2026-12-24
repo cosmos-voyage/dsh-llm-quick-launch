@@ -3,11 +3,11 @@
 The panel resolves each brand mark in this order:
 
 1. **Manual** — the site's own `iconUrl` set in the editor.
-2. **Network** — `https://cdn.simpleicons.org/<slug>/ffffff`, kept in memory
+2. **This folder** — `logos/<site-id>.svg` for ids listed in
+   `logos/index.json` (white glyph, `viewBox="0 0 24 24"`).
+3. **Network** — `https://cdn.simpleicons.org/<slug>/ffffff`, kept in memory
    for the current session only. Covers ChatGPT, Claude, Gemini, Grok,
    Perplexity, Le Chat, DeepSeek, Kimi and Qwen.
-3. **This folder** — `logos/<site-id>.svg` for ids listed in
-   `logos/index.json` (white glyph, `viewBox="0 0 24 24"`).
 4. **Favicon** — the vendor's own `/favicon.ico` when it serves a real image.
 5. **Resolver** — `https://a.favicon.im/<domain>`, a server-side favicon
    resolver for sites whose `/favicon.ico` answers with HTML (e.g. Doubao).

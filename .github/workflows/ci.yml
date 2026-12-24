@@ -1,0 +1,30 @@
+name: Syntax & JSON Check
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check JS syntax
+        run: |
+          node --check client.js
+          node --check index.js
+
+      - name: Validate JSON files
+        run: |
+          node -e "for (const f of ['package.json','locale/en.json','locale/zh.json','logos/index.json']) { JSON.parse(require('fs').readFileSync(f, 'utf8')); console.log('OK:', f); }"
