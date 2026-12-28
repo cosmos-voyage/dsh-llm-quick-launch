@@ -56,7 +56,7 @@ dsh --profile <name> --dump-config
 
 ## Requirements
 
-- DSH `>=0.2.0 <0.3.0`, as declared in `engines.dsh`.
+- DSH `^0.4.0-rc.1`, as declared in `engines.dsh` (verified on 0.4.0-rc.1).
 - The Web UI. The Host half has no behavior of its own.
 
 ## License

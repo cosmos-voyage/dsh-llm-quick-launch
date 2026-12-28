@@ -58,7 +58,7 @@ dsh --profile <name> --dump-config
 
 ## 要求
 
-- DSH `>=0.2.0 <0.3.0`（见 `engines.dsh`）；
+- DSH `^0.4.0-rc.1`（见 `engines.dsh`；已在 0.4.0-rc.1 实测）；
 - Web UI。Host 端本身没有行为。
 
 ## 许可
